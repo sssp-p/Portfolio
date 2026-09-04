@@ -1,0 +1,300 @@
+/* ============================================================
+   Portfolio Drawer Home — v3
+   - 单屏可见（100vh 内两个贴纸都可见）
+   - 贴纸使用 SVG 自由轮廓（跟随内容形状，非规则矩形）
+   - Hover 只让轮廓发光，内部不受影响
+   ============================================================ */
+
+:root {
+  --bg: #0a0a0b;
+  --white: #ffffff;
+  --white-40: rgba(255, 255, 255, 0.40);
+  --white-55: rgba(255, 255, 255, 0.55);
+  --white-70: rgba(255, 255, 255, 0.70);
+  --white-90: rgba(255, 255, 255, 0.92);
+  --card-bg: rgba(18, 18, 22, 0.86);
+
+  --font-sans: "Manrope", "PingFang SC", "Helvetica Neue", -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --anim-mid: 340ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--white);
+  font-family: var(--font-sans);
+  min-height: 100vh;
+  height: 100vh;
+  overflow: hidden;
+  position: relative;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  display: flex;
+  flex-direction: column;
+}
+a { color: inherit; text-decoration: none; }
+
+/* ---------- Background decoration ---------- */
+.bg-noise {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.06;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.6 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+.bg-grid {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.022) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.022) 1px, transparent 1px);
+  background-size: 96px 96px;
+  mask-image: radial-gradient(ellipse at center, black 20%, transparent 80%);
+  -webkit-mask-image: radial-gradient(ellipse at center, black 20%, transparent 80%);
+}
+.bg-glow {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 60% 40% at 50% 50%, rgba(120,120,140,0.06) 0%, transparent 70%);
+}
+
+/* ---------- Header ---------- */
+.site-header {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: start;
+  padding: clamp(20px, 2.4vw, 40px) clamp(24px, 3.6vw, 56px) 0;
+  gap: 24px;
+  flex-shrink: 0;
+}
+.header-name {
+  font-family: var(--font-sans);
+  font-weight: 200;
+  font-size: clamp(40px, 6.5vw, 96px);
+  line-height: 0.95;
+  letter-spacing: -0.035em;
+  color: var(--white-70);
+  user-select: text;
+  text-shadow: 0 0 40px rgba(255, 255, 255, 0.04);
+}
+.header-contacts {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  font-family: var(--font-mono);
+  color: var(--white-55);
+  font-size: clamp(15px, 1.3vw, 22px);
+  font-weight: 300;
+  letter-spacing: 0.03em;
+  user-select: text;
+  margin-top: 8px;
+}
+.header-phone,
+.header-wechat {
+  transition: color 220ms var(--ease-out);
+}
+.header-phone:hover,
+.header-wechat:hover { color: var(--white-90); }
+
+/* ---------- Sticker Board ---------- */
+.sticker-board {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(16px, 2.4vh, 32px);
+  padding: clamp(12px, 2vh, 24px) clamp(16px, 3vw, 40px) clamp(20px, 3vh, 40px);
+  min-height: 0;
+}
+.fallback-list { list-style: none; color: var(--white-70); }
+.fallback-list a { text-decoration: underline; }
+
+/* ---------- Sticker (通用) ---------- */
+/* 贴纸使用 SVG 自由轮廓 —— 容器透明，形状由 SVG 内部 path 决定 */
+.sticker {
+  position: relative;
+  display: block;
+  outline: none;
+  cursor: pointer;
+  /* drop-shadow 会跟随 SVG 内部的 alpha 形状 */
+  filter:
+    drop-shadow(0 22px 40px rgba(0, 0, 0, 0.6))
+    drop-shadow(0 8px 16px rgba(0, 0, 0, 0.45));
+  transition: transform var(--anim-mid) var(--ease-out),
+              filter var(--anim-mid) var(--ease-out);
+  will-change: transform;
+}
+.sticker svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  user-select: none;
+  overflow: visible;
+}
+
+/* 每张贴纸的白色轮廓路径通过 class 定位 —— 由 SVG 内部渲染 */
+.sticker .outline {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.78);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  transition: stroke var(--anim-mid) var(--ease-out),
+              stroke-width var(--anim-mid) var(--ease-out);
+}
+
+/* Hover / Focus: 外轮廓发光，阴影加深，轻微抬起 */
+.sticker:hover,
+.sticker:focus-visible {
+  transform: translateY(-6px) scale(1.02);
+  filter:
+    drop-shadow(0 30px 56px rgba(0, 0, 0, 0.7))
+    drop-shadow(0 10px 20px rgba(0, 0, 0, 0.55))
+    drop-shadow(0 0 12px rgba(255, 255, 255, 0.5))
+    drop-shadow(0 0 32px rgba(255, 255, 255, 0.25));
+}
+.sticker:hover .outline,
+.sticker:focus-visible .outline {
+  stroke: rgba(255, 255, 255, 1);
+  stroke-width: 4;
+}
+
+/* Sticker A: 竖形贴纸 —— 尺寸紧凑（首屏容纳） */
+.sticker--healing-ear {
+  width: clamp(200px, 22vw, 340px);
+  height: clamp(240px, 38vh, 380px);
+}
+/* Sticker B: 横形扁贴纸 */
+.sticker--data-cellar {
+  width: clamp(360px, 52vw, 720px);
+  height: clamp(120px, 20vh, 200px);
+}
+@media (max-width: 767px) {
+  .sticker--healing-ear { width: min(60vw, 260px); height: min(30vh, 320px); }
+  .sticker--data-cellar { width: min(88vw, 400px); height: min(16vh, 160px); }
+}
+
+@supports not selector(:focus-visible) {
+  .sticker:focus {
+    transform: translateY(-6px) scale(1.02);
+    filter:
+      drop-shadow(0 30px 56px rgba(0, 0, 0, 0.7))
+      drop-shadow(0 0 12px rgba(255, 255, 255, 0.5))
+      drop-shadow(0 0 32px rgba(255, 255, 255, 0.25));
+  }
+  .sticker:focus .outline { stroke: #fff; stroke-width: 4; }
+}
+
+/* ---------- Hat Card ---------- */
+.hat-card-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+  overflow: hidden;
+}
+.hat-card {
+  position: absolute;
+  width: 340px;
+  max-width: min(360px, 88vw);
+  padding: 20px 22px;
+  background: var(--card-bg);
+  color: var(--white-90);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 14px;
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  box-shadow: 0 24px 60px rgba(0,0,0,0.55), inset 0 0 0 1px rgba(255,255,255,0.04);
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity var(--anim-mid) var(--ease-out), transform var(--anim-mid) var(--ease-out);
+  pointer-events: none;
+}
+.hat-card.is-visible { opacity: 1; transform: translateY(0); }
+.hat-card-title {
+  font-family: var(--font-sans);
+  font-size: 19px;
+  font-weight: 500;
+  line-height: 1.25;
+  margin-bottom: 12px;
+  color: var(--white);
+  letter-spacing: -0.01em;
+}
+.hat-card-section + .hat-card-section {
+  margin-top: 12px; padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.hat-card-label {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--white-40);
+  margin-bottom: 6px;
+}
+.hat-card-text {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 300;
+  line-height: 1.65;
+  color: rgba(255, 255, 255, 0.86);
+}
+
+.hat-line {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--anim-mid) var(--ease-out);
+  left: 0; top: 0;
+  width: 100vw; height: 100vh;
+}
+.hat-line.is-visible { opacity: 1; }
+.hat-line-path {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.5);
+  stroke-width: 1;
+  stroke-dasharray: 4 5;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.28));
+}
+
+/* ---------- Responsive: mobile ---------- */
+@media (max-width: 767px) {
+  body { overflow-y: auto; height: auto; }
+  .site-header {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    padding: 20px 20px 0;
+  }
+  .header-contacts { align-items: flex-start; font-size: 15px; }
+  .header-name { font-size: clamp(42px, 13vw, 72px); }
+  .hat-card {
+    position: fixed !important;
+    left: 12px !important; right: 12px !important;
+    bottom: 16px !important; top: auto !important;
+    max-width: none; width: auto;
+  }
+  .hat-line { display: none; }
+}
+
+/* ---------- Reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: 0.01ms !important; transition-duration: 80ms !important; }
+}
